@@ -146,6 +146,68 @@ Limits to know about:
   fewer than `k` results survive, so very selective filters still return matches at the cost of
   extra work on large collections. Keyword search filters inside SQL.
 
+## Use as an MCP server
+
+Install the optional `mcp` extra (requires Python 3.11+; core `memwell` continues to support
+Python 3.10+):
+
+```bash
+uv sync --extra mcp
+# or
+pip install ".[mcp]"
+```
+
+`memwell mcp` runs an MCP stdio server exposing four tools:
+
+| Tool | Behavior | Annotations |
+| --- | --- | --- |
+| `remember` | Store text (chunked if long) in a collection and return the created memory IDs | write |
+| `recall` | Search a collection (`hybrid`, `vector`, or `keyword`) with optional exact-match `filter` and `k` | read-only |
+| `forget` | Delete memories in a collection by either `ids` or `document_id` and return the deleted count | destructive |
+| `list_collections` | List available collections and their metadata | read-only |
+
+By default, `memwell mcp` opens `MEMWELL_DATA_DIR` in-process (one process per data directory).
+Pass `--url` (or set `MEMWELL_URL`, plus `MEMWELL_API_KEY` if configured) to talk to a running
+`memwell serve` instance over HTTP. Pass `--collection NAME` to set the default collection for
+`remember` and `recall` (defaults to `default`). Logs are sent to `stderr` so `stdout` stays
+reserved for MCP stdio framing.
+
+Remote mode uses [memwell-client](https://github.com/Skelf-Research/memwell-python)
+when installed. Until the client is available on PyPI, the same four operations are
+also supported directly through the existing HTTP dependency.
+
+```bash
+memwell mcp --data-dir ./data --collection assistant
+memwell mcp --url http://127.0.0.1:8000 --collection assistant
+```
+
+Example client configuration (once published on PyPI; from a local checkout replace `uvx --from 'memwell[mcp]'` with `uv --directory /path/to/memwell run --extra mcp`):
+
+**Claude Code**
+
+```bash
+claude mcp add memwell -- uvx --from "memwell[mcp]" memwell mcp
+```
+
+**Claude Desktop / Cursor** (`claude_desktop_config.json` or `.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "memwell": {
+      "command": "uvx",
+      "args": ["--from", "memwell[mcp]", "memwell", "mcp", "--collection", "default"],
+      "env": {
+        "MEMWELL_DATA_DIR": "/path/to/memwell-data"
+      }
+    }
+  }
+}
+```
+
+To point a client at a running server instead of local storage, replace `MEMWELL_DATA_DIR` with
+`MEMWELL_URL` (and `MEMWELL_API_KEY` if the server requires one), or pass `--url`.
+
 ## Development
 
 ```bash

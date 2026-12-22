@@ -35,6 +35,11 @@ Repository = "https://github.com/Skelf-Research/memwell"
 Documentation = "https://skelf-research.github.io/memwell-docs/"
 Issues = "https://github.com/Skelf-Research/memwell/issues"
 
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.4.0,<3 ; python_full_version >= '3.11'",
+]
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
 
