@@ -457,6 +457,29 @@ class Store:
     def list(self) -> list[str]:
         return sorted(p.name for p in self.root.iterdir() if (p / "collection.json").exists())
 
+    def describe(self, name: str) -> dict[str, Any]:
+        """Describe a collection even if the configured embedder cannot open it."""
+        try:
+            return self.get(name).info()
+        except Conflict:
+            path = self._existing_path(name)
+            try:
+                meta = json.loads((path / "collection.json").read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                raise NotFound(f"Collection {name!r} not found") from None
+            return {
+                "name": name,
+                "description": meta.get("description", ""),
+                "embedder": meta["embedder"],
+                "dimensions": meta["dimensions"],
+                "count": None,
+                "created_at": meta["created_at"],
+                "usable": False,
+            }
+
+    def list_info(self) -> list[dict[str, Any]]:
+        return [self.describe(name) for name in self.list()]
+
     def delete(self, name: str) -> None:
         path = self._existing_path(name)
         with self._lock:

@@ -50,6 +50,23 @@ def test_full_flow(client):
     assert client.get("/v1/collections").json() == {"collections": []}
 
 
+def test_list_collections_includes_incompatible_embedder(tmp_path):
+    settings = Settings(data_dir=str(tmp_path))
+    with TestClient(create_app(settings, embedder=HashEmbedder(128))) as first:
+        legacy = first.post("/v1/collections", json={"name": "old", "description": "Earlier data"})
+        assert legacy.status_code == 201
+
+    with TestClient(create_app(settings, embedder=HashEmbedder(64))) as second:
+        active = second.post("/v1/collections", json={"name": "active"})
+        response = second.get("/v1/collections")
+        assert response.status_code == 200
+        assert response.json()["collections"] == [
+            active.json(),
+            {**legacy.json(), "count": None, "usable": False},
+        ]
+        assert second.get("/v1/collections/old").status_code == 409
+
+
 def test_add_with_create_flag(client):
     r = client.post("/v1/collections/new/memories?create=true", json={"items": [{"text": "hi"}]})
     assert r.status_code == 201

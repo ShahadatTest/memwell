@@ -87,7 +87,7 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
 
     @app.get("/v1/collections", dependencies=deps)
     def list_collections(s: Store = Depends(store)) -> dict[str, Any]:
-        return {"collections": [s.get(n).info() for n in s.list()]}
+        return {"collections": s.list_info()}
 
     @app.post("/v1/collections", status_code=201, dependencies=deps)
     def create_collection(body: CollectionCreate, s: Store = Depends(store)) -> dict[str, Any]:
