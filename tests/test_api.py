@@ -68,6 +68,8 @@ def test_list_collections_includes_incompatible_embedder(tmp_path):
             {**legacy.json(), "count": None, "usable": False},
         ]
         assert second.get("/v1/collections/old").status_code == 409
+
+
 def test_list_memories_pagination(client):
     path = "/v1/collections/paging/memories"
     items = [
