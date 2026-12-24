@@ -87,6 +87,22 @@ def test_add_with_create_flag(client):
     )
 
 
+def test_search_accepts_minimum_vector_score(client):
+    response = client.post(
+        "/v1/collections/notes/memories?create=true",
+        json={"items": [{"text": "tea"}, {"text": "volcano"}]},
+    )
+    assert response.status_code == 201
+    path = "/v1/collections/notes/search"
+    query = {"query": "tea", "mode": "vector"}
+    assert len(client.post(path, json=query).json()["results"]) == 2
+
+    response = client.post(path, json={**query, "min_score": 0.9})
+    assert response.status_code == 200
+    assert [hit["text"] for hit in response.json()["results"]] == ["tea"]
+    assert client.post(path, json={**query, "min_score": 1.1}).status_code == 422
+
+
 def test_validation_errors(client):
     client.post("/v1/collections", json={"name": "c"})
     assert client.post("/v1/collections/c/memories", json={"items": []}).status_code == 422

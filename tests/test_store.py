@@ -104,6 +104,28 @@ def test_search_modes_find_the_right_memory(store, mode):
     assert "tea" in results[0]["text"]
 
 
+def test_search_minimum_vector_score_keeps_keyword_matches_in_hybrid(store):
+    collection = store.create("minimum-score")
+    exact, keyword, unrelated = collection.add(
+        [{"text": "tea"}, {"text": "tea orchard ginger citrus pear tonic"}, {"text": "volcano"}]
+    )
+
+    unfiltered = collection.search("tea", mode="vector")
+    assert {hit["id"] for hit in unfiltered} == {exact.id, keyword.id, unrelated.id}
+
+    vector = collection.search("tea", mode="vector", min_score=0.9)
+    assert [hit["id"] for hit in vector] == [exact.id]
+
+    hybrid = collection.search("tea", mode="hybrid", min_score=0.9)
+    assert {hit["id"] for hit in hybrid} == {exact.id, keyword.id}
+    keyword_hit = next(hit for hit in hybrid if hit["id"] == keyword.id)
+    assert keyword_hit["scores"]["vector"] < 0.9
+    assert "keyword" in keyword_hit["scores"]
+    assert collection.search("tea", mode="keyword", min_score=0.9) == collection.search(
+        "tea", mode="keyword"
+    )
+
+
 def test_filters(store):
     c = store.create("m")
     seed(c)
