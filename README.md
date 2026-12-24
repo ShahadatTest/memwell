@@ -114,6 +114,44 @@ Interactive OpenAPI docs are served at `/docs` while the server runs.
 Filters are exact matches on top-level metadata keys (plus `document_id`), combined with AND.
 Invalid collection names are rejected with 400 on `POST /v1/collections` and return 404 on lookups and deletes.
 
+### Search results
+
+A search returns a `results` array ordered from highest to lowest `score` and a `mode` field
+showing which search was used. This is a hybrid response for the query `spare bolts` against
+a collection with one memory:
+
+```json
+{
+  "results": [
+    {
+      "id": 1,
+      "text": "The workshop keeps spare bolts in the blue drawer.",
+      "metadata": {"source": "handbook"},
+      "document_id": "workshop-guide",
+      "chunk_index": 0,
+      "created_at": 1798064899.7040458,
+      "score": 0.03278688524590164,
+      "scores": {"vector": 0.5222330689430237, "keyword": 2e-6}
+    }
+  ],
+  "mode": "hybrid"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Integer ID of the memory in this collection. |
+| `text` | Text of the matching memory chunk. |
+| `metadata` | JSON object stored with the memory. |
+| `document_id` | Document ID supplied at ingestion, or `null` if omitted. |
+| `chunk_index` | Zero-based position of the chunk within the input text. |
+| `created_at` | Creation time in Unix seconds. |
+| `score` | Cosine similarity (`1 - distance`) in `vector` mode. Sign-flipped SQLite BM25 in `keyword` mode, where higher is better and values have no fixed upper bound. Reciprocal rank fusion in `hybrid` mode, with each matching retriever contributing `1 / (60 + rank)` for its one-based rank. |
+| `scores` | Per-retriever values under `vector` and/or `keyword`. A memory returned by a single retriever has only that retriever's key, including in hybrid mode. |
+
+The scales differ by mode, so use thresholds specific to the selected mode. A first-place hit in
+both hybrid retrievers scores `2 / 61` (about 0.033).
+
 ## How it works
 
 Each collection is a directory under `MEMWELL_DATA_DIR/collections/<name>/`:
