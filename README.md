@@ -107,7 +107,11 @@ collection; memwell refuses to mix vectors from different models.
 | PATCH | `/v1/collections/{name}/memories/{id}` | Merge `{metadata}` (or replace with `replace: true`). |
 | DELETE | `/v1/collections/{name}/memories/{id}` | Delete one memory. |
 | POST | `/v1/collections/{name}/delete` | Delete by `{ids}` and/or `{filter}`, e.g. `{"filter": {"document_id": "chat-42"}}`. |
-| POST | `/v1/collections/{name}/search` | `{query, k?, mode?, filter?}`; `mode` is `vector`, `keyword` or `hybrid` (default). |
+| POST | `/v1/collections/{name}/search` | `{query, k?, mode?, filter?, min_score?}`; `mode` is `vector`, `keyword` or `hybrid` (default). |
+
+Set `min_score` between `-1` and `1` to require a minimum cosine similarity. In hybrid mode
+it removes below-threshold vector-only hits and keeps keyword matches. It has no effect in
+keyword mode. The Python `Collection.search` method accepts the same keyword argument.
 
 Interactive OpenAPI docs are served at `/docs` while the server runs.
 

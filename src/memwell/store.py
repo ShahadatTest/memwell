@@ -343,12 +343,20 @@ class Collection:
         return [(r[0], -float(r[1])) for r in rows]
 
     def search(
-        self, query: str, k: int = 10, mode: str = "hybrid", filters: dict[str, Any] | None = None
+        self,
+        query: str,
+        k: int = 10,
+        mode: str = "hybrid",
+        filters: dict[str, Any] | None = None,
+        *,
+        min_score: float | None = None,
     ) -> list[dict[str, Any]]:
         if mode not in SEARCH_MODES:
             raise MemwellError(f"mode must be one of {', '.join(SEARCH_MODES)}")
         if not query.strip():
             raise MemwellError("query must not be empty")
+        if min_score is not None and not -1 <= min_score <= 1:
+            raise MemwellError("min_score must be between -1 and 1")
         k = max(1, min(int(k), 1000))
         filters = _validate_filter(filters)
         vector = None
@@ -356,10 +364,16 @@ class Collection:
             # Embed outside the lock: remote embedders can be slow.
             vector = self.embedder.embed([query])[0].astype(np.float32)
         with self._lock:
-            return self._search_locked(query, vector, k, mode, filters)
+            return self._search_locked(query, vector, k, mode, filters, min_score)
 
     def _search_locked(
-        self, query: str, vector: np.ndarray | None, k: int, mode: str, filters: dict[str, Any]
+        self,
+        query: str,
+        vector: np.ndarray | None,
+        k: int,
+        mode: str,
+        filters: dict[str, Any],
+        min_score: float | None,
     ) -> list[dict[str, Any]]:
         if mode == "vector":
             scored = [(i, s, {"vector": s}) for i, s in self._vector_hits(vector, k, filters)]
@@ -377,11 +391,18 @@ class Collection:
                 entry = fused.setdefault(i, {"rrf": 0.0})
                 entry["rrf"] += 1.0 / (RRF_K + rank + 1)
                 entry["keyword"] = s
-            ordered = sorted(fused.items(), key=lambda kv: kv[1]["rrf"], reverse=True)[:k]
+            ordered = sorted(fused.items(), key=lambda kv: kv[1]["rrf"], reverse=True)
             scored = [(i, parts.pop("rrf"), parts) for i, parts in ordered]
 
+        if min_score is not None:
+            scored = [
+                (memory_id, score, parts)
+                for memory_id, score, parts in scored
+                if "keyword" in parts or parts["vector"] >= min_score
+            ]
+
         results = []
-        for memory_id, score, parts in scored:
+        for memory_id, score, parts in scored[:k]:
             try:
                 memory = self.get(memory_id)
             except NotFound:
