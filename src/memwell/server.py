@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hmac
 from contextlib import asynccontextmanager
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -14,6 +14,9 @@ from memwell import __version__
 from memwell.config import Settings
 from memwell.embeddings import Embedder, make_embedder
 from memwell.store import MemwellError, Store
+
+MAX_MEMORY_ID = 2**63 - 1
+MemoryIdPath = Annotated[int, Path(ge=1, le=MAX_MEMORY_ID)]
 
 
 class CollectionCreate(BaseModel):
@@ -45,7 +48,7 @@ class MetadataUpdate(BaseModel):
 
 
 class DeleteRequest(BaseModel):
-    ids: list[int] = Field(default_factory=list)
+    ids: list[Annotated[int, Field(ge=1, le=MAX_MEMORY_ID)]] = Field(default_factory=list)
     filter: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -131,17 +134,19 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
         return {"memories": [m.to_dict() for m in memories], "total": total}
 
     @app.get("/v1/collections/{name}/memories/{memory_id}", dependencies=deps)
-    def get_memory(name: str, memory_id: int, s: Store = Depends(store)) -> dict[str, Any]:
+    def get_memory(name: str, memory_id: MemoryIdPath, s: Store = Depends(store)) -> dict[str, Any]:
         return s.get(name).get(memory_id).to_dict()
 
     @app.patch("/v1/collections/{name}/memories/{memory_id}", dependencies=deps)
     def update_memory(
-        name: str, memory_id: int, body: MetadataUpdate, s: Store = Depends(store)
+        name: str, memory_id: MemoryIdPath, body: MetadataUpdate, s: Store = Depends(store)
     ) -> dict[str, Any]:
         return s.get(name).update_metadata(memory_id, body.metadata, body.replace).to_dict()
 
     @app.delete("/v1/collections/{name}/memories/{memory_id}", dependencies=deps)
-    def delete_memory(name: str, memory_id: int, s: Store = Depends(store)) -> dict[str, Any]:
+    def delete_memory(
+        name: str, memory_id: MemoryIdPath, s: Store = Depends(store)
+    ) -> dict[str, Any]:
         collection = s.get(name)
         collection.get(memory_id)  # 404 if missing
         return {"deleted": collection.delete(ids=[memory_id])}

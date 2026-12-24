@@ -74,6 +74,28 @@ def test_invalid_collection_name_lookup_is_not_found(client):
     assert client.delete("/v1/collections/bad%20name").status_code == 404
 
 
+@pytest.mark.parametrize("memory_id", [0, -1, 2**63])
+def test_out_of_range_memory_ids_are_rejected(client, memory_id):
+    base_path = "/v1/collections/c"
+    assert client.post("/v1/collections", json={"name": "c"}).status_code == 201
+
+    path = f"{base_path}/memories/{memory_id}"
+    assert client.get(path).status_code == 422
+    assert client.patch(path, json={"metadata": {}}).status_code == 422
+    assert client.delete(path).status_code == 422
+    assert client.post(f"{base_path}/delete", json={"ids": [memory_id]}).status_code == 422
+
+
+def test_largest_memory_id_is_accepted(client):
+    assert client.post("/v1/collections", json={"name": "c"}).status_code == 201
+    memory_id = 2**63 - 1
+
+    assert client.get(f"/v1/collections/c/memories/{memory_id}").status_code == 404
+    response = client.post("/v1/collections/c/delete", json={"ids": [memory_id]})
+    assert response.status_code == 200
+    assert response.json() == {"deleted": 0}
+
+
 def test_api_key(tmp_path):
     app = create_app(Settings(data_dir=str(tmp_path), api_key="s3cret"), embedder=HashEmbedder(32))
     with TestClient(app) as c:

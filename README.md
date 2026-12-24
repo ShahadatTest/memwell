@@ -113,6 +113,8 @@ Interactive OpenAPI docs are served at `/docs` while the server runs.
 
 Filters are exact matches on top-level metadata keys (plus `document_id`), combined with AND.
 Invalid collection names are rejected with 400 on `POST /v1/collections` and return 404 on lookups and deletes.
+Memory IDs in paths and bulk deletion requests must be integers from 1 through `2**63 - 1`.
+The API returns 422 for IDs outside that range.
 
 ## How it works
 
