@@ -97,7 +97,7 @@ collection; memwell refuses to mix vectors from different models.
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/health` | Liveness, version, embedder name (no auth). |
-| GET | `/v1/collections` | List collections. |
+| GET | `/v1/collections` | List collections. Entries built with a different embedder include `usable: false` and `count: null`. |
 | POST | `/v1/collections` | Create `{name, description?}`. |
 | GET | `/v1/collections/{name}` | Collection info and memory count. |
 | DELETE | `/v1/collections/{name}` | Delete a collection and its data. |

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Collection lists include metadata for collections built with a different embedder (#19).
 - A failed collection create no longer leaves a half-made collection that blocks retries (#20).
 - Filtered vector searches widen the candidate set when the first candidates miss matching
   memories (#11).
