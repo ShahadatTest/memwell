@@ -50,6 +50,31 @@ def test_full_flow(client):
     assert client.get("/v1/collections").json() == {"collections": []}
 
 
+def test_list_memories_pagination(client):
+    path = "/v1/collections/paging/memories"
+    items = [
+        {"text": f"Memory {i}", "document_id": "odd" if i % 2 else "even"} for i in range(1, 8)
+    ]
+    assert client.post(path, params={"create": "true"}, json={"items": items}).status_code == 201
+
+    for params, ids, total in (
+        ({"limit": 3}, [1, 2, 3], 7),
+        ({"limit": 3, "offset": 3}, [4, 5, 6], 7),
+        ({"offset": 6}, [7], 7),
+        ({"offset": 50}, [], 7),
+        ({"document_id": "odd", "limit": 2}, [1, 3], 4),
+        ({"document_id": "odd", "limit": 2, "offset": 2}, [5, 7], 4),
+    ):
+        response = client.get(path, params=params)
+        assert response.status_code == 200, params
+        page = response.json()
+        assert [memory["id"] for memory in page["memories"]] == ids, params
+        assert page["total"] == total, params
+
+    for params in ({"limit": 0}, {"limit": 1001}, {"offset": -1}):
+        assert client.get(path, params=params).status_code == 422, params
+
+
 def test_add_with_create_flag(client):
     r = client.post("/v1/collections/new/memories?create=true", json={"items": [{"text": "hi"}]})
     assert r.status_code == 201
