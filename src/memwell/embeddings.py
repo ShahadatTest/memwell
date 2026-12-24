@@ -131,6 +131,10 @@ class OpenAICompatibleEmbedder:
             batch = texts[i : i + self.batch_size]
             response = self._post_embeddings(batch)
             data = sorted(response.json()["data"], key=lambda d: d.get("index", 0))
+            if len(data) != len(batch):
+                raise ValueError(
+                    f"Embeddings API returned {len(data)} vectors for {len(batch)} inputs"
+                )
             rows.extend(d["embedding"] for d in data)
         array = np.asarray(rows, dtype=np.float32)
         if self._dimensions is None and len(rows):
