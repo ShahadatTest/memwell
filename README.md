@@ -188,6 +188,21 @@ Limits to know about:
   fewer than `k` results survive, so very selective filters still return matches at the cost of
   extra work on large collections. Keyword search filters inside SQL.
 
+## Backups
+
+Stop any Memwell server using the data directory before running a backup or restore.
+Export writes one JSON object per line with `text`, `metadata`, and `document_id`.
+Use the source collection's embedder settings when exporting.
+
+```bash
+memwell export notes --data-dir ./source > notes.jsonl
+memwell import restored --data-dir ./target < notes.jsonl
+```
+
+Import creates the destination collection if needed and appends the memories. It embeds them
+with the destination's configured embedder and keeps each exported chunk as one memory.
+If you omit `--data-dir`, both commands use `MEMWELL_DATA_DIR` or `./data`.
+
 ## Use as an MCP server
 
 Install the optional `mcp` extra (requires Python 3.11+; core `memwell` continues to support
